@@ -20,10 +20,14 @@ module Api
       end
 
       def profile
+        user = User.find_by(id: session[:id])
+        unless user
+          return redirect_to "http://localhost:3001/404"
+        end
         render json: {
-          id: current_user.id,
-          name: current_user.name,
-          email: current_user.email
+          id: user.id,
+          name: user.name,
+          email: user.email
         }
       end
 

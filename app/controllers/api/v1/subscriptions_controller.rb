@@ -11,7 +11,7 @@ module Api
               id: subscription.id,
               email: subscription.email
             }
-          }, ststus: :created
+          }, status: :created
         else
           render json: {
             errors: subscription.errors.full_messages
