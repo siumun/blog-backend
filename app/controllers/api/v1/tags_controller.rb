@@ -3,8 +3,10 @@ module Api
     class TagsController <ApplicationController
       skip_forgery_protection
       def index
-        @tags = Tag.all
-        render json: @tags
+        @tags = Tag.select(:id, :name, :slug)
+        render json: {
+          tags: @tags
+        }
       end
 
       def posts
@@ -18,7 +20,9 @@ module Api
 
         posts = @tag.posts.where(status: "published").with_attached_top_image
         render json: {
-          tag: @tag,
+          tag: @tag.as_json(
+            only:[:id, :name, :slug]
+          ),
           posts: posts.as_json(
             methods: [:top_image_url],
             only: [:id, :title, :slug, :excerpt]

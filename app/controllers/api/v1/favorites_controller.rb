@@ -33,7 +33,7 @@ module Api
 
         unless user
           return render json: {
-            messsage: "Please login first"
+            message: "Please login first"
           }, status: :unauthorized
         end
 
@@ -41,7 +41,7 @@ module Api
 
         if favorite.save
           render json: {
-            messsage: "Add favorite successfull",
+            message: "Add favorite successfully",
             favorite: {
               id: favorite.id,
               user_id: favorite.user_id,

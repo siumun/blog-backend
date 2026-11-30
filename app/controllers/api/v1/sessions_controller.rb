@@ -43,8 +43,6 @@ module Api
         end
       end
 
-      
-
       def destroy
         session.clear
         render json: {message: "Logged out successfully"}, status: :ok
