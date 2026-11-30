@@ -1,25 +1,40 @@
 module Api
   module V1
     class PostsController< ApplicationController
+      
       def index
         Rails.logger.info "CHECKPOINT 1: index started"
 
         per_page = 10
+
+        if params[:snapshot_id].present?
+          snapshot_id = Integer(params[:snapshot_id], exception: false)
+
+          unless snapshot_id && snapshot_id >= 0
+            return render json: { error: "Invalid snapshot_id" },
+                          status: :bad_request
+          end
+        else
+          snapshot_id = Post.where(status: :published).maximum(:id) || 0
+        end
+
         cursor_date = params[:cursor_date]
         cursor_id = params[:cursor_id]
 
         @posts = Post.where(status: :published)
+                    .where("id <= ?", snapshot_id)
                     .order(publication_date: :desc, id: :desc)
+
         Rails.logger.info "CHECKPOINT 2: relation created"
 
         if cursor_date.present? && cursor_id.present?
-          # Parse into a Time object so ActiveRecord converts it to UTC before
-          # querying. Passing the raw ISO string (e.g. "...+08:00") to a
-          # `timestamp without time zone` column makes Postgres silently drop
-          # the offset, shifting the cursor 8 hours and returning duplicates.
-          cursor_date = Time.zone.iso8601(cursor_date) rescue nil
-          cursor_id = Integer(cursor_id, exception: false)
-          return render(json: { error: "Invalid cursor" }, status: :bad_request) unless cursor_date && cursor_id
+          begin
+            cursor_date = Time.zone.iso8601(cursor_date)
+            cursor_id = Integer(cursor_id)
+          rescue ArgumentError, TypeError
+            return render json: { error: "Invalid cursor" },
+                          status: :bad_request
+          end
 
           @posts = @posts.where(
             "publication_date < ? OR (publication_date = ? AND id < ?)",
@@ -27,9 +42,13 @@ module Api
             cursor_date,
             cursor_id
           )
+        elsif cursor_date.present? || cursor_id.present?
+          return render json: { error: "Incomplete cursor" },
+                        status: :bad_request
         end
 
-        posts = @posts.limit(per_page + 1).to_a #to array
+        posts = @posts.limit(per_page + 1).to_a
+
         has_more = posts.length > per_page
 
         Rails.logger.info "CHECKPOINT 3: posts loaded"
@@ -47,18 +66,21 @@ module Api
 
         render json: {
           posts: posts.as_json(
-          only: [
-            :id,
-            :title,
-            :slug,
-            :excerpt,
-            :view_count,
-            :publication_date
-          ],
-          methods: [:top_image_url]
-        ),
-        next_cursor: next_cursor,
-        has_more: has_more
+            only: [
+              :id,
+              :title,
+              :slug,
+              :excerpt,
+              :view_count,
+              :publication_date
+            ],
+            methods: [:top_image_url]
+          ),
+          pagination: {
+            snapshot_id: snapshot_id,
+            next_cursor: next_cursor,
+            has_more: has_more
+          }
         }
       end
 
